@@ -7,7 +7,15 @@ A Claude Code plugin for buying used goods in Japan. It searches Hard Off, BOOKO
 item. It needs no API key: the plugin only fetches and parses public pages, and Claude does the filtering and the
 explaining.
 
-![Thrift Scout](assets/banner.png)
+Website: https://tushirsahu.github.io/thrift-scout/
+
+## Demo
+
+[![Thrift Scout in Claude Code: a request for a rice cooker and a microwave near Suita, the tool calls, and the trip plan](assets/claude-demo.gif)](assets/claude-demo.mp4)
+
+A real Claude Code session, replayed at reading speed: asked for a used rice cooker and microwave near 吹田, it
+searched two chains, planned the trip and found both items at one Treasure Factory branch.
+[Full video (MP4)](assets/claude-demo.mp4).
 
 ## Install
 
@@ -19,7 +27,9 @@ In Claude Code:
 ```
 
 The MCP server is started with `uvx`, so [uv](https://docs.astral.sh/uv/getting-started/installation/) must be
-installed. The first start downloads the package (about 80 MB).
+installed. The first start downloads the package (about 80 MB). If Claude says the thrift-scout server failed to
+connect, check that `uvx` runs in your terminal, then restart Claude Code (after a failure it waits a few minutes
+before trying the server again).
 
 ## Usage
 
@@ -32,16 +42,18 @@ what does a used iPad Air 4 usually sell for in Japan?
 I need a rice cooker and a microwave this Saturday, I live near 吹田. plan one trip.
 ```
 
-Example answer for the first request:
+Shortened answer to the last request, from the session in the demo:
 
 ```
-Typical used price: ¥16,750 (40 auction sales since Nov 7)
+Both items are at one shop, Treasure Factory Takatsuki (高槻店).
 
-1. ¥15,300  Hard Off 江坂店, grade B, 8 min from 吹田       9% below typical
-2. ¥19,800  Hard Off 豊中店, grade A, 15 min               18% above typical
-3. ¥16,500  Treasure Factory 北越谷店, about 4 h by train   better shipped
+1. 吹田 to Treasure Factory 高槻店: about 49 min, ¥440
+   - Rice cooker: ¥11,000, IRIS OHYAMA RC-IF50-B (2025), 5.5合
+   - Microwave:   ¥13,200, Panasonic NE-FL100-W (2020)
+2. Back to 吹田: about 49 min, ¥440
 
-Skipped: one WH-1000XM4 (older model), one ジャンク listing.
+Totals: ¥24,200 for the items, ¥880 in fares.
+Backup: Treasure Factory 寝屋川店 has both for ¥1,100 less, with a longer ride.
 ```
 
 ## Tools

@@ -71,7 +71,7 @@
   .tag rect { fill: var(--tag); }
   .tag text { font: 500 15px var(--mono); fill: var(--ink); }
   .tag .item { font: 500 12px var(--body); }
-  .stamp rect { fill: none; stroke-width: 2.5; }
+  .stamp rect { fill: #fff; stroke-width: 2.5; }
   .stamp text { font: 800 12px var(--display); letter-spacing: .08em; }
   .stamp.fair rect { stroke: var(--good); } .stamp.fair text { fill: var(--good); }
   .stamp.ship rect { stroke: var(--over); } .stamp.ship text { fill: var(--over); }
@@ -279,7 +279,7 @@ mugs, badges</pre>
 </footer>
 
 <script type="module">
-  import { animate, inView, stagger } from "https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm";
+  import { animate, inView } from "https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm";
 
   // copy buttons
   for (const b of document.querySelectorAll("[data-copy]")) {
@@ -309,7 +309,7 @@ mugs, badges</pre>
       });
     }, 9000);
     inView(".answer, .tools li, .install", el => {
-      animate(el, { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, ease: "easeOut" });
+      run(el, { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, ease: "easeOut" });
     }, { amount: 0.2 });
 
     // type the request
@@ -317,17 +317,23 @@ mugs, badges</pre>
     const full = typed.textContent; typed.textContent = "";
     for (let i = 1; i <= full.length; i++) { typed.textContent = full.slice(0, i); await new Promise(r => setTimeout(r, 22)); }
 
-    const pop = el => animate(el, { opacity: [0, 1], scale: [0.6, 1] }, { duration: 0.3 });
-    const drop = el => animate(el, { opacity: [0, 1], y: [-24, 0] }, { type: "spring", bounce: 0.45, duration: 0.6 });
-    const stamp = el => el && animate(el, { opacity: [0, 1], scale: [1.6, 1] }, { duration: 0.25 });
+    // set the end state explicitly, so nothing depends on how the library leaves inline styles
+    const settle = el => { el.style.opacity = 1; el.style.transform = ""; };
+    const run = async (el, kf, opts) => { if (!el) return; try { await animate(el, kf, opts); } finally { settle(el); } };
+    const pop = el => run(el, { opacity: [0, 1], scale: [0.6, 1] }, { duration: 0.3 });
+    const drop = el => run(el, { opacity: [0, 1], y: [-24, 0] }, { type: "spring", bounce: 0.45, duration: 0.6 });
+    const stamp = el => run(el, { opacity: [0, 1], scale: [1.6, 1] }, { duration: 0.25 });
+    const fade = el => run(el, { opacity: [0, 1] }, { duration: 0.4 });
     await pop(nodes[0]);
     for (let n = 0; n < 2; n++) {
-      await animate(track, { strokeDashoffset: [len * (1 - n / 2), len * (1 - (n + 1) / 2)] }, { duration: 0.9, ease: "easeInOut" });
-      pop(nodes[n + 1]); animate(legs[n], { opacity: [0, 1] }, { duration: 0.3 });
+      await animate(len * (1 - n / 2), len * (1 - (n + 1) / 2), {
+        duration: 0.9, ease: "easeInOut", onUpdate: v => (track.style.strokeDashoffset = v) });
+      pop(nodes[n + 1]); fade(legs[n]);
       await drop(tags[n]);
       stamp(fair[n]);
     }
-    await animate(q(".pop:not(.leg)"), { opacity: [0, 1] }, { duration: 0.5, delay: stagger(0.15, { startDelay: 0.3 }) });
+    for (const el of q(".pop:not(.leg)")) { await new Promise(r => setTimeout(r, 150)); fade(el); }
+    await new Promise(r => setTimeout(r, 400));
     ship.forEach(stamp);
   }
 </script>

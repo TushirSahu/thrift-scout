@@ -243,3 +243,16 @@ def test_parser_first_judge_picks_and_no_browser(monkeypatch):
     assert "PS5本体 near 江坂, no games" in llm.judged[0] and "1. ¥4000" in llm.judged[0]   # judge sees request + numbered titles
     assert len(streamed) == 2
 
+
+
+def test_rank_labels_station_guess_as_estimate():
+    plan = Plan(keywords="x", mode="pickup", home_station="吹田")
+
+    async def commute(a, b):
+        return {"高槻": "15 min, direct, ¥230", "大阪府高槻市1-1": "49 min, 1 transfer, ¥440"}.get(b, "no route found")
+
+    known = L("https://a.jp/known", 9000).model_copy(update={"branch_station": "大阪府高槻市1-1"})
+    guess = L("https://a.jp/guess", 5000).model_copy(update={"branch": "トレジャーファクトリー高槻店"})
+    out = {i.url: i.why_matches for i in asyncio.run(rank(plan, [known, guess], commute=commute))}
+    assert out["https://a.jp/known"].endswith("49 min from 吹田")
+    assert "about 15 min from 吹田 to 高槻 station (shop address not checked)" in out["https://a.jp/guess"]

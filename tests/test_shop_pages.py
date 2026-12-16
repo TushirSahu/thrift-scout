@@ -174,3 +174,24 @@ def test_fetch_retries_once_after_redirect_page():
 
     items = asyncio.run(fetch_shop("surugaya", "switch", None, httpx.MockTransport(handler)))
     assert len(calls) == 2 and [i.price for i in items] == [25800] and items[0].shop == "Surugaya"
+
+
+def test_saved_addresses_fill_every_item_and_do_not_use_the_fetch_budget():
+    from watcher import cache
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        return httpx.Response(200, text=TREFAC_SHOP)
+
+    def item(n, price, shop_id):
+        return Listing(url=f"https://ec.treasure-f.com/item/{n}", title="x", price=price, why_matches="", matches=True,
+                       verified=False, shop="Treasure Factory", branch=f"店{shop_id}",
+                       branch_url=f"https://www.treasure-f.com/shop/{shop_id}/")
+
+    # branch 99 was looked up in an earlier search
+    cache.put("place", "https://www.treasure-f.com/shop/99/", [None, "大阪府高槻市梶原中村町6-1"])
+    items = [item(1, 100, 1), item(2, 200, 2), item(3, 900, 99)]   # the saved branch is the most expensive
+    out = asyncio.run(add_branches(items, limit=2, transport=httpx.MockTransport(handler)))
+    assert out[2].branch_station == "大阪府高槻市梶原中村町6-1"           # beyond the limit, still filled from the cache
+    assert sorted(seen) == ["https://www.treasure-f.com/shop/1/", "https://www.treasure-f.com/shop/2/"]  # budget: new pages only

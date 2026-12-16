@@ -40,7 +40,7 @@ CHAINS = {
 }
 
 
-UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+UA = "Mozilla/5.0"  # note: a pinned browser version goes stale and gets blocked (BOOKOFF refused "Chrome/130")
 
 
 def _text(s: str) -> str:
@@ -151,24 +151,25 @@ def parse_trefac_shop(html: str) -> str | None:
 
 async def add_branches(items: list[Listing], limit: int = 10,
                        transport: httpx.AsyncBaseTransport | None = None) -> list[Listing]:
-    """Pick-up mode: fill branch and branch_station (its address) for each shop's `limit` cheapest items,
-    from Hard Off's item page or Treasure Factory's branch page. Pages that fail are skipped; order is kept."""
+    """Pick-up mode: fill branch and branch_station (its address) from Hard Off's item page or Treasure Factory's
+    branch page. Every item whose page was saved earlier is filled from the cache; at most `limit` new pages per
+    shop are fetched, cheapest items first. Pages that fail are skipped; order is kept."""
     def page(i: Listing) -> str | None:
         return {"Hard Off": i.url, "Treasure Factory": i.branch_url}.get(i.shop or "")
 
+    places: dict[str, tuple[str | None, str | None]] = {}  # page url -> (branch, address); on disk for 30 days
+    for url in {page(i) for i in items if not i.branch_station and page(i)}:
+        if found := cache.get("place", url):
+            places[url] = tuple(found)
+
     todo: list[str] = []
     for shop in ("Hard Off", "Treasure Factory"):
-        cheapest = sorted((i for i in items if i.shop == shop and not i.branch_station and page(i)),
-                          key=lambda i: (i.price is None, i.price or 0))
+        cheapest = sorted((i for i in items if i.shop == shop and not i.branch_station and page(i)
+                           and page(i) not in places), key=lambda i: (i.price is None, i.price or 0))
         todo += list(dict.fromkeys(page(i) for i in cheapest))[:limit]
     limit_host = asyncio.Semaphore(3)
 
-    places: dict[str, tuple[str | None, str | None]] = {}  # page url -> (branch, address); on disk for 30 days
-
     async def fetch(client: httpx.AsyncClient, url: str):
-        if found := cache.get("place", url):
-            places[url] = tuple(found)
-            return
         async with limit_host:
             try:
                 resp = await client.get(url)
@@ -230,5 +231,9 @@ async def rank(plan: Plan, items: list[Listing], commute: CommuteFn | None) -> l
     found = await asyncio.gather(*(commute(plan.home_station, s) for s in stations))
     minutes = {s: int(m[1]) for s, t in zip(stations, found) if (m := _MIN.search(t))}
     ranked = sorted(by_price, key=lambda i: minutes.get(where(i), 10**6))  # stable: keeps price order
-    note = lambda i: " · ".join(filter(None, [i.why_matches, f"{minutes[where(i)]} min from {plan.home_station}"]))
+    def note(i: Listing) -> str:
+        m, home = minutes[where(i)], plan.home_station
+        trip = (f"{m} min from {home}" if i.branch_station
+                else f"about {m} min from {home} to {where(i)} station (shop address not checked)")
+        return " · ".join(filter(None, [i.why_matches, trip]))
     return [i.model_copy(update={"why_matches": note(i)}) if where(i) in minutes else i for i in ranked]

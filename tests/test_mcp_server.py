@@ -49,7 +49,7 @@ async def test_search_shops_pickup_adds_train_time(monkeypatch):
     monkeypatch.setattr(srv, "fetch_shop", fetch)
     monkeypatch.setattr(srv, "lookup_commute", commute)
     out = await srv.search_shops("x", chains=["trefac"], home_station="吹田")
-    assert out["results"][0]["url"] == "https://t.jp/near" and out["results"][0]["why_matches"] == "8 min from 吹田"
+    assert out["results"][0]["url"] == "https://t.jp/near" and out["results"][0]["why_matches"] == "about 8 min from 吹田 to 江坂 station (shop address not checked)"
 
 
 async def test_tools_are_registered():

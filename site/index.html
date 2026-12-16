@@ -279,7 +279,7 @@ mugs, badges</pre>
 </footer>
 
 <script type="module">
-  import { animate, inView } from "https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm";
+  import { animate } from "https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm";
 
   // copy buttons
   for (const b of document.querySelectorAll("[data-copy]")) {
@@ -299,18 +299,13 @@ mugs, badges</pre>
     track.style.strokeDasharray = len; track.style.strokeDashoffset = len;
     const nodes = q(".node"), legs = q(".leg"), tags = q(".drop"), fair = q(".stamp.fair"), ship = q(".stamp.ship");
     [...nodes, ...q(".pop"), ...tags, ...fair, ...ship].forEach(e => (e.style.opacity = 0));
-    const later = [...document.querySelectorAll(".answer, .tools li, .install")];
-    later.forEach(e => (e.style.opacity = 0));
     // never leave content hidden if animation frames stall (e.g. a throttled tab)
     setTimeout(() => {
       track.style.strokeDashoffset = 0;
-      [...nodes, ...q(".pop"), ...tags, ...fair, ...ship, ...later].forEach(e => {
+      [...nodes, ...q(".pop"), ...tags, ...fair, ...ship].forEach(e => {
         if (getComputedStyle(e).opacity === "0") e.style.opacity = 1;
       });
     }, 9000);
-    inView(".answer, .tools li, .install", el => {
-      run(el, { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, ease: "easeOut" });
-    }, { amount: 0.2 });
 
     // type the request
     const typed = document.getElementById("typed");

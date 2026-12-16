@@ -1,5 +1,7 @@
 # Thrift Scout
 
+![Thrift Scout: used goods in Japan's second-hand shops, priced and routed](assets/banner.png)
+
 [![M8ven Score](https://m8ven.ai/badge/mcp/tushirsahu-thrift-scout-jknc43)](https://m8ven.ai/mcp/tushirsahu-thrift-scout-jknc43?s=readme)
 
 A Claude Code plugin for buying used goods in Japan. It searches Hard Off, BOOKOFF, Treasure Factory and 駿河屋

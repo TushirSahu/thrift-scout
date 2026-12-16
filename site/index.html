@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thrift Scout · used goods in Japan, priced and routed</title>
+<meta name="description" content="A Claude Code plugin that searches Hard Off, BOOKOFF, Treasure Factory and Surugaya, checks prices against recent auction sales, and plans the train trip to pick things up.">
+<meta property="og:title" content="Thrift Scout">
+<meta property="og:description" content="Used goods in Japan's second-hand shops: deal check against recent sales, train times to each branch, one-trip pick-up plans.">
+<meta property="og:image" content="https://tushirsahu.github.io/thrift-scout/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800&family=IBM+Plex+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --platform: #EEF3F4;
+    --panel: #FFFFFF;
+    --ink: #13232B;
+    --muted: #5A6D74;
+    --line: #1F7A8C;
+    --tag: #FFC43D;
+    --good: #2E8B62;
+    --over: #C8463D;
+    --rule: #D3DEE1;
+    --display: "Overpass", "IBM Plex Sans JP", sans-serif;
+    --body: "IBM Plex Sans JP", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--platform); color: var(--ink); font: 400 17px/1.6 var(--body); }
+  a { color: var(--line); }
+  a:focus-visible, button:focus-visible { outline: 3px solid var(--tag); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  /* header: a station sign */
+  header { background: var(--ink); color: #fff; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font: 800 19px/1 var(--display); letter-spacing: .01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  header nav { display: flex; gap: 22px; font-size: 15px; }
+  header nav a { color: #C9DADF; text-decoration: none; }
+  header nav a:hover { color: #fff; }
+
+  /* hero */
+  .hero { padding-top: 64px; padding-bottom: 24px; }
+  .hero h1 { font: 800 clamp(38px, 6vw, 68px)/1.02 var(--display); letter-spacing: -.02em; margin: 0 0 18px; max-width: 13ch; }
+  .hero h1 em { font-style: normal; color: var(--line); }
+  .hero p.lede { font-size: 19px; color: var(--muted); max-width: 56ch; margin: 0 0 28px; }
+  .ask { display: inline-flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--rule);
+         border-radius: 12px; padding: 12px 16px; font-size: 16px; box-shadow: 0 2px 0 var(--rule); max-width: 100%; }
+  .ask b { font: 600 12px/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .ask span { min-height: 1.6em; }
+
+  /* the route map */
+  .map { margin: 28px 0 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 18px; padding: 18px 18px 8px; }
+  .map svg { display: block; width: 100%; height: auto; }
+  .map .wide { display: block; }
+  .map .tall { display: none; }
+  .station { fill: #fff; stroke: var(--line); stroke-width: 6; }
+  .home { fill: var(--ink); stroke: var(--ink); }
+  .track { fill: none; stroke: var(--line); stroke-width: 10; stroke-linecap: round; }
+  .return { fill: none; stroke: var(--line); stroke-width: 4; stroke-dasharray: 2 12; stroke-linecap: round; opacity: .55; }
+  .skip { fill: none; stroke: #B8C6CA; stroke-width: 4; stroke-dasharray: 6 8; }
+  .st-name { font: 700 20px var(--body); fill: var(--ink); }
+  .st-shop { font: 400 13px var(--body); fill: var(--muted); }
+  .leg { font: 500 14px var(--mono); fill: var(--line); }
+  .tag rect { fill: var(--tag); }
+  .tag text { font: 500 15px var(--mono); fill: var(--ink); }
+  .tag .item { font: 500 12px var(--body); }
+  .stamp rect { fill: none; stroke-width: 2.5; }
+  .stamp text { font: 800 12px var(--display); letter-spacing: .08em; }
+  .stamp.fair rect { stroke: var(--good); } .stamp.fair text { fill: var(--good); }
+  .stamp.ship rect { stroke: var(--over); } .stamp.ship text { fill: var(--over); }
+  .far-name { font: 700 16px var(--body); fill: #8A9BA0; }
+  .total { font: 500 14px var(--mono); fill: var(--ink); }
+  .map svg g { transform-box: fill-box; transform-origin: center; }
+  .caption { font-size: 14px; color: var(--muted); margin: 6px 4px 10px; }
+
+  /* sections */
+  section { padding: 56px 0; }
+  h2 { font: 800 clamp(26px, 3.4vw, 36px)/1.1 var(--display); letter-spacing: -.01em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
+  .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .answer { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 20px; }
+  .answer q { display: block; font-weight: 500; margin-bottom: 14px; quotes: none; }
+  .answer pre { margin: 0; font: 500 13px/1.7 var(--mono); white-space: pre-wrap; color: var(--ink);
+                background: var(--platform); border-radius: 8px; padding: 12px; }
+  .answer pre .g { color: var(--good); } .answer pre .r { color: var(--over); }
+
+  .tools { list-style: none; margin: 0; padding: 0; border-left: 6px solid var(--line); }
+  .tools li { position: relative; padding: 0 0 22px 28px; }
+  .tools li::before { content: ""; position: absolute; left: -15px; top: 4px; width: 16px; height: 16px; border-radius: 50%;
+                      background: #fff; border: 4px solid var(--line); }
+  .tools code { font: 500 15px var(--mono); color: var(--ink); }
+  .tools p { margin: 2px 0 0; color: var(--muted); }
+
+  .install { background: var(--ink); color: #E5EEF0; border-radius: 18px; padding: 32px; }
+  .install h2 { color: #fff; }
+  .install .sub { color: #A9BEC4; }
+  .cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #0B171C;
+         border-radius: 10px; padding: 14px 16px; font: 500 15px var(--mono); margin-bottom: 10px; overflow-x: auto; }
+  .cmd button { flex: none; font: 600 13px var(--display); color: var(--ink); background: var(--tag); border: 0;
+                border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  .install p.note { font-size: 14px; color: #A9BEC4; margin: 16px 0 0; }
+  .install a { color: var(--tag); }
+
+  .limits { columns: 2; column-gap: 40px; padding-left: 20px; color: var(--muted); }
+  .limits li { break-inside: avoid; margin-bottom: 8px; }
+  footer { border-top: 1px solid var(--rule); padding: 28px 0 40px; font-size: 14px; color: var(--muted); }
+
+  @media (max-width: 760px) {
+    header nav a.hide-sm { display: none; }
+    .hero { padding-top: 40px; }
+    .map .wide { display: none; }
+    .map .tall { display: block; max-width: 420px; margin: 0 auto; }
+    .answers { grid-template-columns: 1fr; }
+    .limits { columns: 1; }
+    .install { padding: 24px 18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="icon.png" alt="">Thrift Scout</a>
+    <nav>
+      <a class="hide-sm" href="#answers">Examples</a>
+      <a class="hide-sm" href="#tools">How it works</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/TushirSahu/thrift-scout">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <h1>Used goods in Japan, <em>priced and routed.</em></h1>
+    <p class="lede">A Claude Code plugin that searches Hard Off, BOOKOFF, Treasure Factory and 駿河屋, tells you whether
+      the price is fair against recent auction sales, and plans the train trip to pick things up.</p>
+    <div class="ask" aria-label="Example request"><b>You</b><span id="typed">I need a rice cooker and a microwave this Saturday. I live near 吹田.</span></div>
+
+    <figure class="map" aria-label="Planned trip: from Suita to Treasure Factory Neyagawa for a rice cooker, then Kyoto Uji for a microwave, then home. 224 minutes and 2,090 yen in fares. Headphones are only in Gunma, so shipping is suggested.">
+      <!-- wide layout -->
+      <svg class="wide" viewBox="0 0 1000 330" role="img" aria-hidden="true">
+        <path class="return pop" d="M820 170 C 820 300, 120 300, 120 186"/>
+        <path class="track draw" d="M120 170 L 470 170 L 820 170"/>
+        <path class="skip pop" d="M836 162 L 960 122"/>
+        <g class="node"><circle class="station home" cx="120" cy="170" r="16"/>
+          <text class="st-name" x="120" y="226" text-anchor="middle">吹田</text>
+          <text class="st-shop" x="120" y="246" text-anchor="middle">start and end</text></g>
+        <text class="leg pop" x="295" y="156" text-anchor="middle">63 min · ¥600</text>
+        <g class="node"><circle class="station" cx="470" cy="170" r="16"/>
+          <text class="st-name" x="470" y="226" text-anchor="middle">寝屋川</text>
+          <text class="st-shop" x="470" y="246" text-anchor="middle">Treasure Factory</text></g>
+        <g transform="translate(400 40)"><g class="tag drop"><rect width="140" height="58" rx="6"/>
+          <text class="item" x="12" y="22">rice cooker</text><text x="12" y="45">¥11,000</text></g></g>
+        <g transform="translate(548 52)"><g class="stamp fair stampin"><rect width="56" height="26" rx="4"/><text x="28" y="18" text-anchor="middle">FAIR</text></g></g>
+        <text class="leg pop" x="645" y="156" text-anchor="middle">75 min · ¥420</text>
+        <g class="node"><circle class="station" cx="820" cy="170" r="16"/>
+          <text class="st-name" x="820" y="226" text-anchor="middle">京都宇治</text>
+          <text class="st-shop" x="820" y="246" text-anchor="middle">Treasure Factory</text></g>
+        <g transform="translate(690 40)"><g class="tag drop"><rect width="140" height="58" rx="6"/>
+          <text class="item" x="12" y="22">microwave</text><text x="12" y="45">¥3,300</text></g></g>
+        <g transform="translate(838 52)"><g class="stamp fair stampin"><rect width="56" height="26" rx="4"/><text x="28" y="18" text-anchor="middle">FAIR</text></g></g>
+        <g class="pop"><text class="far-name" x="990" y="104" text-anchor="end">伊勢崎 · 297 min</text></g>
+        <g transform="translate(886 112)"><g class="stamp ship stampin"><rect width="104" height="26" rx="4"/><text x="52" y="18" text-anchor="middle">SHIP IT</text></g></g>
+        <text class="total pop" x="470" y="312" text-anchor="middle">home 86 min · total 224 min · ¥2,090 in fares · ¥14,300 for both</text>
+      </svg>
+      <!-- narrow layout -->
+      <svg class="tall" viewBox="0 0 360 560" role="img" aria-hidden="true">
+        <path class="track draw" d="M60 40 L 60 230 L 60 420"/>
+        <path class="return pop" d="M60 420 C 10 470, 10 520, 60 520"/>
+        <g class="node"><circle class="station home" cx="60" cy="40" r="14"/>
+          <text class="st-name" x="92" y="47">吹田</text></g>
+        <text class="leg pop" x="92" y="140">63 min · ¥600</text>
+        <g class="node"><circle class="station" cx="60" cy="230" r="14"/>
+          <text class="st-name" x="92" y="226">寝屋川</text><text class="st-shop" x="92" y="246">Treasure Factory</text></g>
+        <g transform="translate(212 200)"><g class="tag drop"><rect width="128" height="56" rx="6"/>
+          <text class="item" x="10" y="21">rice cooker</text><text x="10" y="43">¥11,000</text></g></g>
+        <text class="leg pop" x="92" y="330">75 min · ¥420</text>
+        <g class="node"><circle class="station" cx="60" cy="420" r="14"/>
+          <text class="st-name" x="92" y="416">京都宇治</text><text class="st-shop" x="92" y="436">Treasure Factory</text></g>
+        <g transform="translate(212 390)"><g class="tag drop"><rect width="128" height="56" rx="6"/>
+          <text class="item" x="10" y="21">microwave</text><text x="10" y="43">¥3,300</text></g></g>
+        <text class="total pop" x="92" y="525">home 86 min · total 224 min</text>
+        <g transform="translate(92 538)"><g class="stamp ship stampin"><rect width="230" height="20" rx="4"/><text x="115" y="15" text-anchor="middle">HEADPHONES: SHIP IT</text></g></g>
+      </svg>
+      <figcaption class="caption">A real plan from the trip planner. It chose 寝屋川 over the closer 高槻 because the whole loop is shorter; the only headphones in stock were in Gunma, so it suggests shipping.</figcaption>
+    </figure>
+  </div>
+
+  <section id="answers">
+    <div class="wrap">
+      <h2>Ask the way you'd ask a friend</h2>
+      <p class="sub">Claude reads the shop listings, drops the wrong models, accessories and ジャンク (sold as-is), and
+        answers in your language. Example answers, shortened:</p>
+      <div class="answers">
+        <article class="answer">
+          <q>Used WH-1000XM5 under ¥25,000, I'll pick it up near 吹田.</q>
+<pre>Typical used price ¥16,750
+(40 recent auction sales)
+
+¥15,300 Hard Off 江坂  8 min
+        <span class="g">9% below typical</span>
+¥19,800 Hard Off 豊中  15 min
+        <span class="r">18% above typical</span>
+
+Skipped: one XM4, one ジャンク</pre>
+        </article>
+        <article class="answer">
+          <q>I don't read Japanese. What does 動作未確認 mean on this listing?</q>
+<pre>動作未確認 = not tested.
+Treat it like ジャンク: it may
+not work and can't be returned.
+
+Grade B at Hard Off = everyday
+use, a few marks.</pre>
+        </article>
+        <article class="answer">
+          <q>Cheapest used Zelda: Tears of the Kingdom at 駿河屋?</q>
+<pre>駿河屋 (ships, no branch)
+
+¥4,598  standard edition
+¥7,200  Collector's Edition
+
+Left out: guide book, grip
+controller, clear files,
+mugs, badges</pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="tools">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="sub">The plugin has no AI inside, so it needs no API key. Its tools read the shops' public pages; Claude does the judging.</p>
+      <ul class="tools">
+        <li><code>search_shops</code><p>In-stock listings from four shops within your budget. With a home station, finds each item's branch and sorts by train time.</p></li>
+        <li><code>market_price</code><p>Median of recent used sales on Yahoo! Auctions, leaving out new, junk and accessory-only listings.</p></li>
+        <li><code>commute_time</code><p>Fastest train route between two stations or addresses.</p></li>
+        <li><code>plan_trip</code><p>Picks a branch for each item and the visit order. Branches more than two hours away are flagged for shipping.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="install">
+        <h2>Install</h2>
+        <p class="sub">In Claude Code. Requires <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>; the first start downloads about 80 MB.</p>
+        <div class="cmd"><span>/plugin marketplace add TushirSahu/thrift-scout</span><button type="button" data-copy="/plugin marketplace add TushirSahu/thrift-scout">Copy</button></div>
+        <div class="cmd"><span>/plugin install thrift-scout@thrift-scout</span><button type="button" data-copy="/plugin install thrift-scout@thrift-scout">Copy</button></div>
+        <p class="note">Read-only: it never logs in or buys. Open source under the MIT license. <a href="https://github.com/TushirSahu/thrift-scout">Source and docs on GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="limits">
+    <div class="wrap">
+      <h2>What it doesn't do</h2>
+      <ul class="limits">
+        <li>Japan only, for now.</li>
+        <li>Mercari, 2nd STREET, じゃんぱら, ソフマップ and GEO aren't searched: their pages need a browser or block automated requests.</li>
+        <li>BOOKOFF and 駿河屋 ship from warehouses, so their items have no branch or train time.</li>
+        <li>Stock changes. Check the item is still there, or order it for in-store pickup, before you go.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Thrift Scout is an independent open-source project, not affiliated with Hard Off, BOOKOFF,
+    Treasure Factory, Surugaya, Yahoo! JAPAN or LY Corporation. MIT license.</div>
+</footer>
+
+<script type="module">
+  import { animate, inView, stagger } from "https://cdn.jsdelivr.net/npm/motion@11.18.2/+esm";
+
+  // copy buttons
+  for (const b of document.querySelectorAll("[data-copy]")) {
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; }
+      catch { b.textContent = "Select it"; }
+      setTimeout(() => (b.textContent = "Copy"), 1600);
+    });
+  }
+
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // finished map, no motion
+  } else {
+    const svg = [...document.querySelectorAll(".map svg")].find(s => s.getBoundingClientRect().width > 0);
+    const q = sel => [...svg.querySelectorAll(sel)];
+    const track = svg.querySelector(".track"), len = track.getTotalLength();
+    track.style.strokeDasharray = len; track.style.strokeDashoffset = len;
+    const nodes = q(".node"), legs = q(".leg"), tags = q(".drop"), fair = q(".stamp.fair"), ship = q(".stamp.ship");
+    [...nodes, ...q(".pop"), ...tags, ...fair, ...ship].forEach(e => (e.style.opacity = 0));
+    const later = [...document.querySelectorAll(".answer, .tools li, .install")];
+    later.forEach(e => (e.style.opacity = 0));
+    // never leave content hidden if animation frames stall (e.g. a throttled tab)
+    setTimeout(() => {
+      track.style.strokeDashoffset = 0;
+      [...nodes, ...q(".pop"), ...tags, ...fair, ...ship, ...later].forEach(e => {
+        if (getComputedStyle(e).opacity === "0") e.style.opacity = 1;
+      });
+    }, 9000);
+    inView(".answer, .tools li, .install", el => {
+      animate(el, { opacity: [0, 1], y: [16, 0] }, { duration: 0.5, ease: "easeOut" });
+    }, { amount: 0.2 });
+
+    // type the request
+    const typed = document.getElementById("typed");
+    const full = typed.textContent; typed.textContent = "";
+    for (let i = 1; i <= full.length; i++) { typed.textContent = full.slice(0, i); await new Promise(r => setTimeout(r, 22)); }
+
+    const pop = el => animate(el, { opacity: [0, 1], scale: [0.6, 1] }, { duration: 0.3 });
+    const drop = el => animate(el, { opacity: [0, 1], y: [-24, 0] }, { type: "spring", bounce: 0.45, duration: 0.6 });
+    const stamp = el => el && animate(el, { opacity: [0, 1], scale: [1.6, 1] }, { duration: 0.25 });
+    await pop(nodes[0]);
+    for (let n = 0; n < 2; n++) {
+      await animate(track, { strokeDashoffset: [len * (1 - n / 2), len * (1 - (n + 1) / 2)] }, { duration: 0.9, ease: "easeInOut" });
+      pop(nodes[n + 1]); animate(legs[n], { opacity: [0, 1] }, { duration: 0.3 });
+      await drop(tags[n]);
+      stamp(fair[n]);
+    }
+    await animate(q(".pop:not(.leg)"), { opacity: [0, 1] }, { duration: 0.5, delay: stagger(0.15, { startDelay: 0.3 }) });
+    ship.forEach(stamp);
+  }
+</script>
+</body>
+</html>
